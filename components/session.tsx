@@ -12,6 +12,8 @@ type Session = {
   profile: Profile | null;
   hasPassword: boolean;
   recovery: boolean;
+  // An admin with a second factor who has not entered its code in this session.
+  locked: boolean;
   viewAs: Role;
   previewOffice: string | null;
   role: Role | null;
@@ -35,6 +37,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfileState] = useState<Profile | null>(null);
   const [hasPassword, setHasPassword] = useState(true);
   const [recovery, setRecovery] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [viewAs, setViewAsState] = useState<Role>("admin");
   const [previewOffice, setPreviewOfficeState] = useState<string | null>(null);
   const [bellVersion, setBellVersion] = useState(0);
@@ -49,10 +52,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const load = useCallback(async () => {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) { setProfileState(null); setHasPassword(true); setReady(true); return; }
+    if (!session) { setProfileState(null); setLocked(false); setHasPassword(true); setReady(true); return; }
     setHasPassword(!!session.user.user_metadata?.has_password);
     const { data } = await sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle();
     const p: Profile = data || { id: session.user.id, email: session.user.email, role: null };
+    // The database is the judge: it refuses the admin role until the second step is done.
+    const { data: adminNow } = p.role === "admin" ? await sb.rpc("is_admin") : { data: null };
+    setLocked(adminNow === false);
     const saved = readSession("rasmy-view-as") as Role;
     setViewAsState(p.role === "admin" && ["owner", "office"].includes(saved) ? saved : "admin");
     setPreviewOfficeState(readSession("rasmy-preview-office") || null);
@@ -76,7 +82,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const officeId = (profile?.role === "admin" ? previewOffice : profile?.office_id) || null;
 
   const value: Session = {
-    ready, profile, hasPassword, recovery, viewAs, previewOffice, role, isPreview, officeId, uid: profile?.id,
+    ready, profile, hasPassword, recovery, locked, viewAs, previewOffice, role, isPreview, officeId, uid: profile?.id,
     setViewAs: (r) => { setViewAsState(r); writeSession("rasmy-view-as", r); },
     setPreviewOffice: (id) => { setPreviewOfficeState(id); writeSession("rasmy-preview-office", id || ""); },
     setProfile: setProfileState,

@@ -12,11 +12,15 @@ type File = { name: string; mime: string; size: number; added: string; url: stri
 type Data = { company: string; title: string; url_minutes: number; groups: { title: string; expires_on: string | null; files: File[] }[] };
 
 export default function ShareView({ token }: { token: string }) {
-  const [data, setData] = useState<Data | null | undefined>(undefined);
+  const [data, setData] = useState<Data | "busy" | null | undefined>(undefined);
   useEffect(() => {
-    fetch(`${FN}?t=${encodeURIComponent(token)}`).then((r) => (r.ok ? r.json() : null)).then(setData, () => setData(null));
+    fetch(`${FN}?t=${encodeURIComponent(token)}`).then((r) => (r.ok ? r.json() : r.status === 429 ? "busy" as const : null)).then(setData, () => setData(null));
   }, [token]);
   if (data === undefined) return <Loading />;
+  if (data === "busy") return (
+    <section className="panel share-page"><h1>طلبات كثيرة في وقت قصير</h1>
+      <p className="note">الرابط ما زال يعمل. انتظر عشر دقائق، ثم أعد فتح الصفحة.</p></section>
+  );
   if (!data) return (
     <section className="panel share-page"><h1>هذا الرابط غير متاح</h1>
       <p className="note">ربما انتهت صلاحيته، أو أوقفه صاحب الشركة أو غيّره. اطلب منه رابطًا جديدًا.</p></section>

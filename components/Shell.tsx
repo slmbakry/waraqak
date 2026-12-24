@@ -9,6 +9,7 @@ import { useSession, type Role } from "./session";
 import { Icon, Loading } from "./ui";
 import { Consent, Login, NotInvited, SetPassword } from "./auth";
 import { CompaniesProvider } from "./companies";
+import { SecondStep } from "./TwoStep";
 import FeedbackButton from "./Feedback";
 import Social from "./Social";
 
@@ -28,7 +29,8 @@ function isCurrent(href: string, path: string) {
 }
 
 // Each role reads its own notifications: the owner's, the office's, or the admins' shared ones.
-export function scopedNotes<Q extends { eq: (c: string, v: unknown) => Q }>(q: Q, role: Role | null, uid: string, officeId: string | null): Q | null {
+export function scopedNotes<Q>(query: Q, role: Role | null, uid: string, officeId: string | null): Q | null {
+  const q = query as { eq: (c: string, v: unknown) => Q };
   if (role === "office") return officeId ? q.eq("office_id", officeId) : null;
   if (role === "owner") return q.eq("user_id", uid);
   return q.eq("for_admin", true);
@@ -90,7 +92,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const p = s.profile;
-  const inside = !!(s.role && p?.consent_at);
+  const inside = !!(s.role && p?.consent_at && !s.locked);
   const needsPassword = s.recovery || (!s.hasPassword && readSession("rasmy-skip-password") !== "1");
   const [, redraw] = useState(0);
 
@@ -108,7 +110,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   if (!p) return <Login />;
 
   let body: React.ReactNode;
-  if (s.recovery) body = <SetPassword onDone={() => redraw((x) => x + 1)} />;
+  if (s.locked) body = <SecondStep />;
+  else if (s.recovery) body = <SetPassword onDone={() => redraw((x) => x + 1)} />;
   else if (!p.role) body = <NotInvited />;
   else if (!p.consent_at) body = <Consent />;
   else if (needsPassword) body = <SetPassword onDone={() => redraw((x) => x + 1)} />;
@@ -133,13 +136,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <div className="acct-menu">
                 <small className="ltr">{p.email}</small>
                 {inside && s.role === "owner" && <Link href="/account"><Icon name="person" size={18} />حسابي</Link>}
+                {inside && s.role === "admin" && <Link href="/admin/security"><Icon name="shield" size={18} />التحقق بخطوتين</Link>}
                 <button type="button" onClick={async () => { await sb.auth.signOut(); router.push("/"); }}><Icon name="logout" size={18} />خروج</button>
               </div>
             </details>
           )}
         </div>
       </header>
-      {p?.role === "admin" && p.consent_at && <PreviewBar />}
+      {p?.role === "admin" && p.consent_at && !s.locked && <PreviewBar />}
       <div className="pilot">نسخة تجريبية بالدعوة فقط</div>
       <main className="wrap">{inside && s.role === "owner" ? <CompaniesProvider>{body}</CompaniesProvider> : body}</main>
       {inside && <Social />}

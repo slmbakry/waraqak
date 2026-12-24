@@ -103,6 +103,13 @@ Rules enforced by triggers and policies, not only by screens:
   in Storage, not merely a `file` event.
 - Share links expire after 7 days (`company_shares.expires_at`); the owner extends or
   renews them, and the `share` function refuses an expired link.
+- Two-step verification (admins): once an admin has a verified factor, `is_admin()` and
+  `my_role()` refuse them until the session passed it (`aal2`), via `second_step_ok()`. Never
+  check `role = 'admin'` directly in a new policy or function. Screens are in
+  `components/TwoStep.tsx` and `/admin/security`. A lost phone with no backup device is fixed
+  by deleting that person's row in `auth.mfa_factors`, only at the owner's own request.
+- The `share` function counts requests through `share_allow()` (service role only): 40 per
+  visitor and 120 per link in 10 minutes, keyed by hash in `share_hits`.
 - The `files` bucket takes JPEG, PNG, WebP and PDF only, up to 10 MB.
 - The guards skip their checks when `waraqak.internal` is set. Never expose a function that
   sets it and then writes values that came from the caller unchecked.
@@ -213,11 +220,17 @@ The policy allows code from this site only, connections to our Supabase project,
 Google Fonts. A new outside script, image host, font or API has to be added to the policy
 in `next.config.mjs`, or the browser blocks it silently; check the console after such a change.
 
+Live since 24 December: two-step verification for admins, the limit on share links, and package
+updates (`npm audit` reports 0; `overrides` in package.json pins a patched PostCSS, drop it once
+Next ships one).
+
 Still open from that review:
-- Rate limit on the `share` function.
-- Dependency upgrade: `npm audit` reports 4 known issues; the full fix needs Next 16.
+- Known gap: `second_step_ok()` guards the admin role only. Policies that match on `owner_id`
+  still answer an admin's password-only session, so it can read companies created under the
+  admin's own account (all demo so far). Close it before the admin account holds real papers.
 - Owner's side, in the Supabase dashboard: disable open sign-ups, keep email confirmation
-  on, two-step verification for the admin account, leaked-password protection.
+  on, leaked-password protection. Then turn on two-step
+  verification for himself from `/admin/security` on the site.
 - Automated policy tests, and an independent human review before the pilot launch.
 
 ## Open

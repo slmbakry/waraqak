@@ -835,3 +835,7 @@ button.chip { cursor: pointer; font-family: var(--display); }
 .ent-tr span { color: var(--muted); font-size: 13px; }
 .ent-list { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
 @media (max-width: 560px) { .ent-map { grid-template-columns: minmax(0, 1fr); } .ent-tr { grid-template-columns: 72px repeat(auto-fit, minmax(0, 1fr)); font-size: 13px; } }
+
+/* Two-step verification */
+.mfa-key { word-break: break-all; font-weight: 600; letter-spacing: .06em; user-select: all; }
+.mfa-qr { background: #FFFFFF; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
