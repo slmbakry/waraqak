@@ -220,10 +220,14 @@ The policy allows code from this site only, connections to our Supabase project,
 Google Fonts. A new outside script, image host, font or API has to be added to the policy
 in `next.config.mjs`, or the browser blocks it silently; check the console after such a change.
 
+Live since 24 December: two-step verification for admins, the limit on share links, and package
+updates (`npm audit` reports 0; `overrides` in package.json pins a patched PostCSS, drop it once
+Next ships one).
+
 Still open from that review:
-- Written on 24 December, branch `security-batch-2`: two-step verification, the share limit,
-  package updates (`npm audit` reports 0; `overrides` in package.json pins a patched PostCSS).
-  Release order: migration `20261224190000`, then the `share` function, then merge to `main`.
+- Known gap: `second_step_ok()` guards the admin role only. Policies that match on `owner_id`
+  still answer an admin's password-only session, so it can read companies created under the
+  admin's own account (all demo so far). Close it before the admin account holds real papers.
 - Owner's side, in the Supabase dashboard: disable open sign-ups, keep email confirmation
   on, leaked-password protection. Then turn on two-step
   verification for himself from `/admin/security` on the site.
