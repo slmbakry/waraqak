@@ -9,13 +9,31 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const URL_SECONDS = 15 * 60;
 
+// Limits per 10 minutes: one visitor across all links (this also slows guessing), and one link
+// across all visitors. Visitors are counted by a keyed hash, so no address is stored. If the
+// counter itself fails the link still opens: the token is the real protection.
+const WINDOW = 600, PER_VISITOR = 40, PER_LINK = 120;
+const enc = new TextEncoder();
+const hashKey = crypto.subtle.importKey("raw", enc.encode(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function allowed(kind: string, value: string, max: number) {
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await hashKey, enc.encode(value)));
+  const key = kind + ":" + Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await db.rpc("share_allow", { p_key: key, p_max: max, p_seconds: WINDOW });
+  if (error) console.error("share_allow", error.message);
+  return data !== false;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  const ip = req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  if (ip && !(await allowed("ip", ip, PER_VISITOR))) return json({ error: "too_many" }, 429);
   const token = new URL(req.url).searchParams.get("t") || "";
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) return json({ error: "not_found" }, 404);
 
   const { data: share } = await db.from("company_shares").select("id,company_id,title,document_ids,file_ids,active,views,expires_at").eq("token", token).maybeSingle();
   if (!share || !share.active || new Date(share.expires_at) <= new Date()) return json({ error: "not_found" }, 404);
+
+  if (!(await allowed("link", share.id, PER_LINK))) return json({ error: "too_many" }, 429);
 
   const [{ data: co }, { data: docs }, { data: files }] = await Promise.all([
     db.from("companies").select("name,status").eq("id", share.company_id).maybeSingle(),

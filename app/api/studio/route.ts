@@ -18,8 +18,9 @@ export async function GET(req: Request) {
   });
   const { data, error } = await sb.auth.getUser(token);
   if (error || !data?.user) return deny(401);
-  const { data: profile } = await sb.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
-  if (profile?.role !== "admin") return deny(403);
+  // is_admin() also requires the second step when the admin has one.
+  const { data: admin } = await sb.rpc("is_admin");
+  if (admin !== true) return deny(403);
   return new Response(STUDIO_HTML, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
   });

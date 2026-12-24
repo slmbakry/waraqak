@@ -9,6 +9,7 @@ import { PROVIDER_KINDS } from "../Provider";
 import { AdminDisputes } from "../Dispute";
 import { readSession, writeSession } from "@/lib/storage";
 import { fmtSize } from "@/lib/files";
+import { TwoStepNudge } from "../TwoStep";
 import { useLoad, useSession } from "../session";
 import { Head, Kpi, LoadError, Loading } from "../ui";
 
@@ -77,6 +78,7 @@ export function AdminHome() {
   return (
     <>
       {head}
+      <TwoStepNudge />
       <div className="kpis">
         <Kpi ic="list" value={open.length} label="طلب مفتوح" />
         <Kpi ic="alert" tone={late.length ? "bad" : "ok"} value={late.length} label="طلب متأخر" />
